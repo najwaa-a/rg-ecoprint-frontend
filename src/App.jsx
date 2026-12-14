@@ -5,14 +5,37 @@ import ProductIntro from "@/components/products/ProductIntro";
 import ProductStats from "@/components/products/ProductStats";
 import ProductForm from "@/components/products/ProductForm";
 import ProductList from "@/components/products/ProductList";
+import AuthModal from "@/components/auth/AuthModal";
 
 export default function App() {
+  const [token, setToken] = useState(
+    () => localStorage.getItem("accessToken") || "",
+  );
+  const [user, setUser] = useState(() => {
+    const saved = localStorage.getItem("user");
+    return saved ? JSON.parse(saved) : null;
+  });
+  const [showAdminLogin, setShowAdminLogin] = useState(false);
+
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("Semua");
   const [notice, setNotice] = useState("");
 
-  // ini buat nge GET atau ngambil data
+  const showNotice = (message) => {
+    setNotice(message);
+    window.setTimeout(() => setNotice(""), 3500);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("user");
+    setToken("");
+    setUser(null);
+    setShowAdminLogin(false);
+    showNotice("Keluar dari mode admin.");
+  };
+
   useEffect(() => {
     fetch("http://127.0.0.1:3000/products")
       .then((res) => res.json())
@@ -57,12 +80,14 @@ export default function App() {
     [products, search, category],
   );
 
-  // ini buat nambah data produk ke BE (POST)
   const addProduct = async (form) => {
     try {
       const response = await fetch("http://127.0.0.1:3000/products", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
           name: form.name,
           description: form.description,
@@ -72,33 +97,52 @@ export default function App() {
         }),
       });
 
+      if (response.status === 401) {
+        handleLogout();
+        showNotice("Sesi berakhir, silakan masuk kembali.");
+        return;
+      }
+
       if (!response.ok) {
         throw new Error("Gagal menambahkan produk");
       }
 
       const newProduct = await response.json();
       setProducts((current) => [newProduct, ...current]);
-      setNotice(`${form.name} berhasil ditambahkan ke katalog backend.`);
-      window.setTimeout(() => setNotice(""), 3500);
+      showNotice(`${form.name} berhasil ditambahkan.`);
     } catch (error) {
       console.error(error);
-      setNotice("Gagal menambahkan produk (cek validasi DTO).");
-      window.setTimeout(() => setNotice(""), 3500);
+      showNotice("Gagal menambahkan produk.");
     }
   };
 
-  // ini buat hapus data produk dari BE (DELETE)
   const deleteProduct = async (id) => {
+    if (!token) {
+      setShowAdminLogin(true);
+      showNotice("Masuk sebagai admin untuk menghapus produk.");
+      return;
+    }
+
     try {
       const response = await fetch(`http://127.0.0.1:3000/products/${id}`, {
         method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       });
+
+      if (response.status === 401) {
+        handleLogout();
+        showNotice("Sesi berakhir, silakan masuk kembali.");
+        return;
+      }
 
       if (!response.ok) {
         throw new Error("Gagal menghapus produk");
       }
 
       setProducts((current) => current.filter((product) => product.id !== id));
+      showNotice("Produk dihapus.");
     } catch (error) {
       console.error("Gagal menghapus produk:", error);
     }
@@ -117,17 +161,57 @@ export default function App() {
                 Produk dengan cerita <em>alami.</em>
               </h2>
               <p className="section-copy">
-                Kelola koleksi pilihan RG Ecoprint dalam satu tempat.
+                Jelajahi koleksi pilihan RG Ecoprint.
               </p>
             </div>
+
+            <div className="admin-controls">
+              {!token ? (
+                <button
+                  type="button"
+                  className="admin-toggle-btn"
+                  onClick={() => setShowAdminLogin(!showAdminLogin)}
+                >
+                  {showAdminLogin ? "Tutup" : "Login Admin"}
+                </button>
+              ) : (
+                <>
+                  <span className="admin-badge">
+                    {user?.name || "Admin"}
+                  </span>
+                  <button
+                    type="button"
+                    className="admin-logout-btn"
+                    onClick={handleLogout}
+                  >
+                    Keluar
+                  </button>
+                </>
+              )}
+            </div>
           </div>
+
+          {!token && showAdminLogin && (
+            <AuthModal
+              onLoginSuccess={(newToken, loggedInUser) => {
+                setToken(newToken);
+                setUser(loggedInUser);
+                setShowAdminLogin(false);
+                showNotice(`Masuk sebagai ${loggedInUser?.name || "Admin"}.`);
+              }}
+            />
+          )}
+
           <ProductStats products={products} />
-          <ProductForm onAdd={addProduct} />
+
+          {token && <ProductForm onAdd={addProduct} />}
+
           {notice && (
             <p className="notice" role="status">
               {notice}
             </p>
           )}
+
           <div className="filter-row">
             <label className="search-box">
               <span>⌕</span>
@@ -151,8 +235,10 @@ export default function App() {
               </select>
             </label>
           </div>
+
           <ProductList products={filteredProducts} onDelete={deleteProduct} />
         </section>
+
         <section className="story-section" id="tentang">
           <div className="story-image">
             <img
