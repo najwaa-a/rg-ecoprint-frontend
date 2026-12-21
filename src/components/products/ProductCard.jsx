@@ -8,10 +8,11 @@ export default function ProductCard({ product, onDelete, index }) {
     <article className="product-card">
       <div className="product-image">
         <img
-          src={product.image}
+          src={product.image || "/assets/kain-ecoprint.png"} // ganti ke gambar default netral kamu
           alt={product.name}
           onError={(event) => {
-            event.currentTarget.src = "/assets/sepatu-hero.png";
+            event.currentTarget.onerror = null;
+            event.currentTarget.src = "/assets/syal-rg.jpg"; // atau gambar placeholder lain
           }}
         />
         <span className="product-number">0{index + 1}</span>
