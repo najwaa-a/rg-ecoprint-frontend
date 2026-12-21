@@ -7,6 +7,27 @@ import ProductForm from "@/components/products/ProductForm";
 import ProductList from "@/components/products/ProductList";
 import AuthModal from "@/components/auth/AuthModal";
 
+const attachProductImage = (item) => {
+  const name = (item.name || "").toLowerCase();
+  const category = (item.category || "").toLowerCase();
+
+  let defaultImg = "/assets/sepatu-hero.png";
+  if (name.includes("kipas")) {
+    defaultImg = "/assets/kipas-rg.jpg";
+  } else if (name.includes("tas") || name.includes("tote")) {
+    defaultImg = "/assets/tas-rg.jpg";
+  } else if (name.includes("kain") || category === "kain") {
+    defaultImg = "/assets/kain-sutra-rg.jpg";
+  } else if (name.includes("syal") || category === "syal") {
+    defaultImg = "/assets/syal-rg.jpg";
+  } 
+
+  return {
+    ...item,
+    image: item.image || defaultImg,
+  };
+};
+
 export default function App() {
   const [token, setToken] = useState(
     () => localStorage.getItem("accessToken") || "",
@@ -41,30 +62,7 @@ export default function App() {
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) {
-          const productsWithImages = data.map((item, index) => {
-            let defaultImg = "/assets/sepatu-hero.png";
-
-            if (item.name.toLowerCase().includes("kipas")) {
-              defaultImg = "/assets/kipas-rg.jpg";
-            } else if (item.name.toLowerCase().includes("tas")) {
-              defaultImg = "/assets/tas-rg.jpg";
-            } else if (
-              item.name.toLowerCase().includes("kain") ||
-              item.category === "Kain"
-            ) {
-              defaultImg = "/assets/kain-rg.jpg";
-            } else if (index === 2) {
-              defaultImg = "/assets/tas-rg.jpg";
-            } else if (index === 3) {
-              defaultImg = "/assets/kipas-rg.jpg";
-            }
-
-            return {
-              ...item,
-              image: item.image || defaultImg,
-            };
-          });
-          setProducts(productsWithImages);
+          setProducts(data.map(attachProductImage));
         }
       })
       .catch((err) => console.error("Gagal memuat data:", err));
@@ -108,7 +106,7 @@ export default function App() {
       }
 
       const newProduct = await response.json();
-      setProducts((current) => [newProduct, ...current]);
+      setProducts((current) => [attachProductImage(newProduct), ...current]);
       showNotice(`${form.name} berhasil ditambahkan.`);
     } catch (error) {
       console.error(error);
