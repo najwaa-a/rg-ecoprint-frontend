@@ -7,6 +7,8 @@ import ProductForm from "@/components/products/ProductForm";
 import ProductList from "@/components/products/ProductList";
 import AuthModal from "@/components/auth/AuthModal";
 
+const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:3000";
+
 const attachProductImage = (item) => {
   const name = (item.name || "").toLowerCase();
   const category = (item.category || "").toLowerCase();
@@ -58,7 +60,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    fetch("http://127.0.0.1:3000/products")
+    fetch(`${API_URL}/products`)
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) {
@@ -80,7 +82,7 @@ export default function App() {
 
   const addProduct = async (form) => {
     try {
-      const response = await fetch("http://127.0.0.1:3000/products", {
+      const response = await fetch(`${API_URL}/products`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -122,7 +124,7 @@ export default function App() {
     }
 
     try {
-      const response = await fetch(`http://127.0.0.1:3000/products/${id}`, {
+      const response = await fetch(`${API_URL}/products/${id}`, {
         method: "DELETE",
         headers: {
           Authorization: `Bearer ${token}`,
